@@ -1,0 +1,36 @@
+name: Publish Vodka 0.7.6 PR 3040
+on:
+  push:
+    branches: [publish/076-pr3040]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'dotnought/vodka-fgfix'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: dotnought/vodka-fgfix
+      TAG: v0.7.6-pr3040
+      SOURCE: 15d6b2ca470b83337f2fa11a6b06c200c15d1202
+    steps:
+      - name: Verify and publish existing portable archive
+        run: |
+          set -euo pipefail
+          gh release list --limit 5
+          gh api repos/$GH_REPO/actions/artifacts/17033707205/zip > artifact.zip
+          unzip artifact.zip vodka-win64.zip
+          echo 'e630ebbb6adf61609acc413620bcdd0bf6962efcc25f6aaa41067008cfce5a86  vodka-win64.zip' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          unzip -tq vodka-win64.zip
+          if gh api repos/$GH_REPO/git/ref/tags/$TAG --silent 2>/dev/null; then exit 1; fi
+          gh release create "$TAG" vodka-win64.zip SHA256SUMS.txt --target "$SOURCE" --title 'Vodka 0.7.6 — Windows x64 (PR #3040)' --notes 'Portable Windows x64 build of [upstream PR #3040](https://github.com/skuza-oss/vodka/pull/3040) with VRAM improvements. Built from 15d6b2ca470b83337f2fa11a6b06c200c15d1202 without additional FGFix changes.
+
+          Download and extract **vodka-win64.zip**. Game files are not included.'
+          test "$(gh api repos/$GH_REPO/git/ref/tags/$TAG --jq .object.sha)" = "$SOURCE"
+          gh release view "$TAG" --json url,isDraft,assets
+          mkdir verify
+          gh release download "$TAG" -D verify
+          cd verify
+          sha256sum -c ../SHA256SUMS.txt
